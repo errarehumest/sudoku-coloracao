@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Teste de interface</title>
+<style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%;display:block}</style>
+</head>
+<body>
+<!-- Página auxiliar de teste: abre a aplicação num iframe e executa uma sequência de ações. -->
+<iframe id="f" src="../index.html"></iframe>
+<script>
+  var q = new URLSearchParams(location.search);
+  var acoes = (q.get('acoes') || '').split(',').filter(Boolean);
+  var f = document.getElementById('f');
+  f.addEventListener('load', function () {
+    var d = f.contentDocument, w = f.contentWindow;
+    var i = 0;
+    function proxima() {
+      if (i >= acoes.length) { document.title = 'FIM'; return; }
+      var a = acoes[i++].split(':');
+      var el = d.getElementById(a[0]);
+      if (a[1] === 'check') { el.checked = a[2] === '1'; el.dispatchEvent(new Event('change')); }
+      else if (a[1] === 'valor') { el.value = a[2]; el.dispatchEvent(new Event('change')); el.dispatchEvent(new Event('input')); }
+      else if (a[1] === 'cel') { d.querySelectorAll('.celula')[+a[2]].click(); }
+      else if (a[1] === 'tecla') { d.dispatchEvent(new KeyboardEvent('keydown', { key: a[2], bubbles: true })); }
+      else el.click();
+      setTimeout(proxima, +(q.get('espera') || 700));
+    }
+    setTimeout(proxima, 900);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e1120" />
+  <meta name="description" content="Sudoku resolvido como um problema de coloração de grafos: gere tabuleiros, resolva com DSATUR e visualize o grafo." />
+  <title>Sudoku × Coloração de Grafos</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%237c5cff'/%3E%3Ccircle cx='30' cy='30' r='11' fill='%23ef4444'/%3E%3Ccircle cx='70' cy='30' r='11' fill='%2322c55e'/%3E%3Ccircle cx='30' cy='70' r='11' fill='%233b82f6'/%3E%3Ccircle cx='70' cy='70' r='11' fill='%23eab308'/%3E%3Cpath d='M30 30L70 30L70 70L30 70Z M30 30L70 70' stroke='white' stroke-width='4' fill='none'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="topo">
+    <div class="topo-conteudo">
+      <div class="marca">
+        <div class="logo" aria-hidden="true">
+          <span style="--k:var(--c1)"></span><span style="--k:var(--c4)"></span>
+          <span style="--k:var(--c6)"></span><span style="--k:var(--c3)"></span>
+        </div>
+        <div>
+          <h1>Sudoku <span class="x">×</span> Coloração de Grafos</h1>
+          <p class="subtitulo">81 vértices · 810 arestas · 9 cores — resolver o Sudoku é encontrar uma coloração própria</p>
+        </div>
+      </div>
+      <button id="btnTema" class="btn-icone" title="Alternar tema claro/escuro" aria-label="Alternar tema">◐</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ===================== Tabuleiro ===================== -->
+    <section class="cartao cartao-tabuleiro" aria-labelledby="tTab">
+      <div class="cartao-cabecalho">
+        <h2 id="tTab">Tabuleiro</h2>
+        <div class="legenda-celulas">
+          <span class="chip chip-pista">Pista</span>
+          <span class="chip chip-alg">Algoritmo</span>
+          <span class="chip chip-manual">Você</span>
+        </div>
+      </div>
+
+      <div class="tabuleiro-wrap">
+        <div id="tabuleiro" class="tabuleiro" role="grid" aria-label="Tabuleiro de Sudoku"></div>
+        <div id="sobreposicao" class="sobreposicao oculto"><div class="girador"></div><span id="sobreposicaoTxt">Calculando…</span></div>
+      </div>
+
+      <div id="barraAnimacao" class="barra-animacao oculto">
+        <div class="progresso"><div id="progressoAnim"></div></div>
+        <div class="linha-anim">
+          <span id="txtAnim">Passo 0 / 0</span>
+          <button id="btnPular" class="btn btn-sm">⏭ Pular animação</button>
+        </div>
+      </div>
+
+      <div id="teclado" class="teclado oculto" aria-label="Teclado numérico">
+        <button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button>
+        <button data-n="4">4</button><button data-n="5">5</button><button data-n="6">6</button>
+        <button data-n="7">7</button><button data-n="8">8</button><button data-n="9">9</button>
+        <button data-n="0" class="apagar">⌫ Apagar</button>
+      </div>
+
+      <p id="mensagem" class="mensagem" role="status" aria-live="polite">Escolha a quantidade de pistas e clique em <b>Gerar tabuleiro</b>.</p>
+    </section>
+
+    <!-- ===================== Controles ===================== -->
+    <section class="cartao cartao-controles" aria-labelledby="tCtrl">
+      <div class="cartao-cabecalho"><h2 id="tCtrl">Controles</h2></div>
+
+      <div class="grupo">
+        <label for="rangePistas" class="rotulo">Quantidade de pistas iniciais <small>(17 a 81)</small></label>
+        <div class="linha-pistas">
+          <input type="range" id="rangePistas" min="17" max="81" value="30" />
+          <input type="number" id="numPistas" min="17" max="81" value="30" inputmode="numeric" aria-label="Quantidade de pistas" />
+        </div>
+        <div class="atalhos" id="atalhosPistas">
+          <button data-v="17">17</button><button data-v="22">22</button><button data-v="30">30</button>
+          <button data-v="40">40</button><button data-v="60">60</button><button data-v="81">81</button>
+        </div>
+        <label class="interruptor">
+          <input type="checkbox" id="chkUnica" />
+          <span class="trilho"></span>
+          <span>Exigir solução única <small>(tenta; abaixo de ~22 pistas é raro conseguir)</small></span>
+        </label>
+        <button id="btnGerar" class="btn btn-primario btn-grande">🎲 Gerar tabuleiro</button>
+      </div>
+
+      <div class="grupo">
+        <label for="selAlgoritmo" class="rotulo">Algoritmo de coloração</label>
+        <select id="selAlgoritmo">
+          <option value="dsatur">DSATUR + retrocesso (recomendado)</option>
+          <option value="sequencial">Retrocesso sequencial (linha a linha)</option>
+          <option value="dsaturGuloso">DSATUR guloso (sem retrocesso)</option>
+          <option value="welshPowell">Welsh-Powell guloso (sem retrocesso)</option>
+        </select>
+        <p id="descAlgoritmo" class="descricao"></p>
+        <label class="interruptor">
+          <input type="checkbox" id="chkAnimar" checked />
+          <span class="trilho"></span>
+          <span>Visualizar o processo de coloração</span>
+        </label>
+        <div id="grupoVelocidade" class="linha-velocidade">
+          <span>🐢</span><input type="range" id="rangeVelocidade" min="1" max="100" value="55" aria-label="Velocidade da animação" /><span>🐇</span>
+        </div>
+        <button id="btnResolver" class="btn btn-sucesso btn-grande" disabled>▶ Resolver (colorir o grafo)</button>
+        <div class="botoes-secundarios">
+          <button id="btnLimpar" class="btn" disabled>↺ Limpar solução</button>
+          <button id="btnUnicidade" class="btn" disabled>🔍 Verificar unicidade</button>
+          <button id="btnComparar" class="btn" disabled>📊 Comparar algoritmos</button>
+          <button id="btnDica" class="btn" disabled>💡 Dica</button>
+        </div>
+      </div>
+
+      <div class="grupo">
+        <label class="interruptor">
+          <input type="checkbox" id="chkManual" />
+          <span class="trilho"></span>
+          <span>Modo manual — resolva você mesmo</span>
+        </label>
+        <label class="interruptor">
+          <input type="checkbox" id="chkCores" />
+          <span class="trilho"></span>
+          <span>Exibir números como cores do grafo</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- ===================== Resultados ===================== -->
+    <section class="cartao cartao-stats" aria-labelledby="tStats">
+      <div class="cartao-cabecalho"><h2 id="tStats">Resultado</h2></div>
+      <div class="stats">
+        <div class="stat destaque"><span class="stat-rot">Tempo de execução</span><span class="stat-val" id="sTempo">—</span></div>
+        <div class="stat"><span class="stat-rot">Tentativas (atribuições)</span><span class="stat-val" id="sTentativas">—</span></div>
+        <div class="stat"><span class="stat-rot">Retrocessos</span><span class="stat-val" id="sRetrocessos">—</span></div>
+        <div class="stat"><span class="stat-rot">Pistas / vazias</span><span class="stat-val" id="sPistas">—</span></div>
+        <div class="stat"><span class="stat-rot">Unicidade</span><span class="stat-val" id="sUnica">—</span></div>
+        <div class="stat"><span class="stat-rot">Algoritmo</span><span class="stat-val pequeno" id="sAlg">—</span></div>
+      </div>
+      <div id="validacao" class="validacao">
+        <h3>Validação da coloração</h3>
+        <ul id="listaValidacao"><li class="neutro">Nenhuma solução ainda.</li></ul>
+      </div>
+    </section>
+
+    <!-- ===================== Grafo ===================== -->
+    <section class="cartao cartao-grafo" aria-labelledby="tGrafo">
+      <div class="cartao-cabecalho">
+        <h2 id="tGrafo">Grafo do Sudoku</h2>
+        <div class="controles-grafo">
+          <select id="selLayout" aria-label="Disposição do grafo">
+            <option value="tabuleiro">Disposição: tabuleiro</option>
+            <option value="circular">Disposição: circular</option>
+            <option value="blocos">Disposição: blocos</option>
+          </select>
+        </div>
+      </div>
+      <div class="filtros-arestas">
+        <label><input type="checkbox" id="chkLinha" checked /> <i class="tipo linha"></i> Linha</label>
+        <label><input type="checkbox" id="chkColuna" checked /> <i class="tipo coluna"></i> Coluna</label>
+        <label><input type="checkbox" id="chkBloco" checked /> <i class="tipo bloco"></i> Bloco 3×3</label>
+      </div>
+      <div class="grafo-wrap">
+        <canvas id="canvasGrafo" aria-label="Visualização do grafo com 81 vértices e 810 arestas"></canvas>
+      </div>
+      <p id="infoVertice" class="info-vertice">Toque/passe o mouse sobre um vértice (ou uma célula) para ver seus 20 vizinhos.</p>
+      <div class="paleta" id="paleta"></div>
+    </section>
+
+    <!-- ===================== Comparação ===================== -->
+    <section id="cartaoComparacao" class="cartao cartao-comparacao oculto" aria-labelledby="tComp">
+      <div class="cartao-cabecalho"><h2 id="tComp">Comparação de algoritmos</h2></div>
+      <div class="tabela-wrap">
+        <table>
+          <thead><tr><th>Algoritmo</th><th>Resolveu?</th><th>Tempo</th><th>Tentativas</th><th>Retrocessos</th><th>Sem cor</th></tr></thead>
+          <tbody id="corpoComparacao"></tbody>
+        </table>
+      </div>
+      <div id="graficoComparacao" class="grafico-barras"></div>
+    </section>
+
+    <!-- ===================== Explicação ===================== -->
+    <section class="cartao cartao-sobre" aria-labelledby="tSobre">
+      <div class="cartao-cabecalho"><h2 id="tSobre">Como o Sudoku vira um grafo</h2></div>
+      <div class="sobre-grade">
+        <div>
+          <h3>Modelagem</h3>
+          <ul>
+            <li><b>Vértices:</b> cada uma das 81 células é um vértice <code>v(l,c)</code>.</li>
+            <li><b>Arestas:</b> ligam células da mesma linha, coluna ou bloco 3×3. Cada vértice tem 8 + 8 + 4 = <b>20 vizinhos</b>, logo |E| = 81·20/2 = <b>810</b>.</li>
+            <li><b>Cores:</b> os números de 1 a 9. As pistas são vértices pré-coloridos e imutáveis.</li>
+            <li><b>Objetivo:</b> uma coloração própria com 9 cores (vizinhos com cores diferentes). Cada linha/coluna/bloco é uma clique K<sub>9</sub>, então χ(G) = 9.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>DSATUR + retrocesso</h3>
+          <ol>
+            <li>Grau de saturação de <i>v</i> = nº de cores distintas já usadas nos vizinhos.</li>
+            <li>Escolhe o vértice não colorido de <b>maior saturação</b> (desempate: maior grau entre os não coloridos).</li>
+            <li>Atribui a menor cor livre; se algum vértice ficar sem cor possível, <b>retrocede</b>.</li>
+            <li>Termina quando os 81 vértices estão coloridos.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Validação</h3>
+          <ul>
+            <li>Todos os 81 vértices recebem cor de 1 a 9;</li>
+            <li>As 810 arestas são percorridas: nenhuma liga vértices de mesma cor;</li>
+            <li>As cores das pistas permanecem inalteradas;</li>
+            <li>Unicidade: conta soluções até 2 com o mesmo DSATUR.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    Atividade 4 — Sudoku e Teoria dos Grafos · Feito com HTML, CSS e JavaScript puro (funciona no computador e no celular)
+  </footer>
+
+  <script src="js/solver.js"></script>
+  <script src="js/grafo-view.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
